@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tone Stack Visualiser | Guitar Tools</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0f1a;
+      --surface: #141926;
+      --surface2: #1c2333;
+      --surface3: #232d42;
+      --border: #2a3550;
+      --text: #d4dff5;
+      --text-muted: #6b7fa3;
+      --accent: #f5a623;
+      --accent2: #3b82f6;
+      --green: #10b981;
+      --red: #ef4444;
+      --curve1: #f5a623;
+      --curve2: #3b82f6;
+      --curve3: #10b981;
+      --curve4: #a855f7;
+    }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    header svg { flex-shrink: 0; }
+    header h1 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #fff;
+    }
+    header span {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .main { display: flex; flex: 1; overflow: hidden; }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 280px;
+      min-width: 240px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .section-label {
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    /* Model selector */
+    .model-select {
+      width: 100%;
+      background: var(--surface3);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.9rem;
+      padding: 8px 10px;
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7fa3' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      padding-right: 28px;
+    }
+    .model-select:focus { outline: none; border-color: var(--accent); }
+
+    .model-desc {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-top: 8px;
+    }
+
+    /* Controls */
+    .controls-grid { display: flex; flex-direction: column; gap: 16px; }
+
+    .control-row { display: flex; flex-direction: column; gap: 6px; }
+    .control-header { display: flex; justify-content: space-between; align-items: baseline; }
+    .control-name { font-size: 0.85rem; font-weight: 600; color: var(--text); }
+    .control-value {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 28px;
+      text-align: right;
+    }
+
+    .slider-track { position: relative; height: 36px; display: flex; align-items: center; }
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: var(--surface3);
+      border-radius: 2px;
+      cursor: pointer;
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      background: var(--accent);
+      border-radius: 50%;
+      border: 2px solid var(--bg);
+      cursor: pointer;
+      box-shadow: 0 0 0 3px rgba(245, 166, 35, 0.2);
+      transition: box-shadow 0.15s;
+    }
+    input[type=range]::-webkit-slider-thumb:hover {
+      box-shadow: 0 0 0 5px rgba(245, 166, 35, 0.3);
+    }
+    input[type=range]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      background: var(--accent);
+      border-radius: 50%;
+      border: 2px solid var(--bg);
+      cursor: pointer;
+    }
+
+    .slider-labels { display: flex; justify-content: space-between; font-size: 0.65rem; color: var(--text-muted); margin-top: -2px; }
+
+    /* Divider */
+    .divider { height: 1px; background: var(--border); margin: 0 -16px; }
+
+    /* Options */
+    .options-list { display: flex; flex-direction: column; gap: 10px; }
+    .option-row { display: flex; align-items: center; gap: 10px; font-size: 0.82rem; color: var(--text-muted); cursor: pointer; }
+    .option-row:hover { color: var(--text); }
+    input[type=checkbox] {
+      width: 15px; height: 15px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Component table */
+    .comp-table { display: none; flex-direction: column; gap: 4px; }
+    .comp-table.visible { display: flex; }
+    .comp-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; border-radius: 4px; background: var(--surface3); }
+    .comp-name { font-size: 0.75rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+    .comp-val { font-size: 0.75rem; color: var(--accent); font-weight: 600; }
+
+    /* Add curve */
+    .add-curve-btn {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      background: var(--surface3);
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      transition: all 0.15s;
+    }
+    .add-curve-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Curves list */
+    .curves-list { display: flex; flex-direction: column; gap: 6px; }
+    .curve-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 8px;
+      background: var(--surface3);
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    .curve-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .curve-name { flex: 1; font-size: 0.78rem; color: var(--text); }
+    .curve-remove { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.8rem; padding: 2px 4px; border-radius: 3px; }
+    .curve-remove:hover { color: var(--red); background: rgba(239,68,68,0.1); }
+
+    /* ── Chart area ── */
+    .chart-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .chart-toolbar {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .toolbar-group { display: flex; align-items: center; gap: 4px; }
+    .tb-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+    .tab-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 600; }
+    .tab-btn:hover:not(.active) { border-color: var(--accent); color: var(--accent); }
+
+    .chart-wrap {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 16px 12px;
+      position: relative;
+      min-height: 0;
+    }
+
+    canvas#responseChart { width: 100% !important; height: 100% !important; }
+
+    /* Stats bar */
+    .stats-bar {
+      display: flex; gap: 20px; flex-wrap: wrap;
+    }
+    .stat { display: flex; flex-direction: column; gap: 2px; }
+    .stat-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
+    .stat-value { font-size: 0.9rem; font-weight: 700; color: var(--accent); }
+
+    /* Reset button */
+    .reset-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      cursor: pointer;
+      margin-left: auto;
+      transition: all 0.15s;
+    }
+    .reset-btn:hover { border-color: var(--red); color: var(--red); }
+
+    @media (max-width: 768px) {
+      .main { flex-direction: column; }
+      .sidebar { width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
+      .chart-area { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+    <rect width="28" height="28" rx="6" fill="#f5a623" fill-opacity="0.12"/>
+    <path d="M8 20l4-8 3 5 2-3 3 6" stroke="#f5a623" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="20" cy="8" r="2.5" stroke="#f5a623" stroke-width="1.5"/>
+    <line x1="8" y1="14" x2="22" y2="14" stroke="#2a3550" stroke-width="1"/>
+  </svg>
+  <div>
+    <h1>Tone Stack Visualiser <span>— Guitar Tools</span></h1>
+  </div>
+</header>
+
+<div class="main">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+
+    <!-- Model selection -->
+    <div>
+      <div class="section-label">Amp Model</div>
+      <select class="model-select" id="modelSelect"></select>
+      <div class="model-desc" id="modelDesc"></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Controls -->
+    <div>
+      <div class="section-label">Controls</div>
+      <div class="controls-grid" id="controlsGrid"></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Options -->
+    <div>
+      <div class="section-label">Options</div>
+      <div class="options-list">
+        <label class="option-row">
+          <input type="checkbox" id="showPhase"> Show phase response
+        </label>
+        <label class="option-row">
+          <input type="checkbox" id="showComponents"> Show component values
+        </label>
+        <label class="option-row">
+          <input type="checkbox" id="normalise"> Normalise to 1kHz
+        </label>
+      </div>
+    </div>
+
+    <!-- Component table -->
+    <div class="comp-table" id="compTable"></div>
+
+    <div class="divider"></div>
+
+    <!-- Saved curves -->
+    <div>
+      <div class="section-label">Saved Curves</div>
+      <div class="curves-list" id="curvesList"></div>
+      <button class="add-curve-btn" id="addCurveBtn" style="margin-top:8px">
+        <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        Save current as reference
+      </button>
+    </div>
+
+  </aside>
+
+  <!-- ── Chart area ── -->
+  <main class="chart-area">
+
+    <div class="chart-toolbar">
+      <div class="toolbar-group">
+        <span class="tb-label">View</span>
+        <button class="tab-btn active" id="btnMag">Magnitude</button>
+        <button class="tab-btn" id="btnPhase">Phase</button>
+      </div>
+      <button class="reset-btn" id="resetBtn">Reset controls</button>
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="responseChart"></canvas>
+    </div>
+
+    <div class="stats-bar" id="statsBar"></div>
+
+  </main>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+'use strict';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MATHS UTILITIES
+// ─────────────────────────────────────────────────────────────────────────────
+
+function generateFrequencies(fMin, fMax, step) {
+  const freqs = [];
+  for (let lf = Math.log10(fMin); lf <= Math.log10(fMax) + 1e-9; lf += step)
+    freqs.push(Math.pow(10, lf));
+  return freqs;
+}
+
+const FREQS = generateFrequencies(20, 20000, 0.04);
+
+// Evaluate polynomial with coefficients [a0, a1, a2, …] at s = jω
+// Returns [real, imag] parts of the polynomial value
+function evalPoly(coeffs, w) {
+  let re = 0, im = 0, mult = 1;
+  for (let k = 0; k < coeffs.length; k++) {
+    if (k & 1) { im += mult * coeffs[k]; mult *= -w; }
+    else        { re += mult * coeffs[k]; mult *=  w; }
+  }
+  return [re, im];
+}
+
+// H(jω) = num(jω) / den(jω) → [re, im]
+function evalH(num, den, f) {
+  const w = 2 * Math.PI * f;
+  const [nr, ni] = evalPoly(num, w);
+  const [dr, di] = evalPoly(den, w);
+  const d = dr * dr + di * di;
+  if (d < 1e-300) return [0, 0];
+  return [(nr * dr + ni * di) / d, (ni * dr - nr * di) / d];
+}
+
+function magnitudedB(num, den, f) {
+  const [re, im] = evalH(num, den, f);
+  return 20 * Math.log10(Math.sqrt(re * re + im * im) + 1e-30);
+}
+
+function phaseDeg(num, den, f) {
+  const [re, im] = evalH(num, den, f);
+  return Math.atan2(im, re) * 180 / Math.PI;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TAPER FUNCTIONS  (positionToValue: 0→1 knob → 0→1 resistance fraction)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const Tapers = {
+  Linear: p => p,
+  // 10A: ~10% of travel at mid-rotation  (common log-taper audio pots)
+  A10: p => {
+    if (p <= 0) return 0; if (p >= 1) return 1;
+    return (Math.pow(10, 1.908 * p) - 1) / 80;
+  },
+  // 30A: ~30% of travel at mid-rotation
+  A30: p => {
+    if (p <= 0) return 0; if (p >= 1) return 1;
+    return (Math.pow(10, 0.736 * p) - 1) / 4.44;
+  },
+};
+
+// Split a pot into [lower (CCW→wiper), upper (wiper→CW)] sections
+function splitPot(R, taperedPos) {
+  const lower = taperedPos * R;
+  const upper = (1 - taperedPos) * R;
+  return [lower, upper];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TONESTACK MODELS
+// Each model exposes:
+//   name, description, controls[] (with id/label/default/min/max/taper)
+//   components{}, calculateCoefficients(controlValues, components)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const MODELS = {};
+
+// ── Fender TMB (generic 3-band Fender-style tone stack) ──────────────────────
+// Based on: YATSC FenderTMB, circuit analysis via lcapy / SymPy
+MODELS.fenderTMB = {
+  name: 'Fender TMB',
+  description: 'Generic Fender Treble-Mid-Bass tone stack, representative of most '
+             + 'Blackface, Silverface, and Blonde-era Fender amplifiers.',
+  controls: [
+    { id: 'bass',   label: 'Bass',   default: 5, taper: 'A10' },
+    { id: 'mid',    label: 'Mid',    default: 5, taper: 'Linear' },
+    { id: 'treble', label: 'Treble', default: 5, taper: 'A30' },
+  ],
+  components: {
+    RIN: 38e3, RL: 1e6, RB: 250e3, RM: 10e3,
+    RT: 250e3, R1: 100e3,
+    C1: 250e-12, C2: 100e-9, C3: 47e-9,
+  },
+  calculateCoefficients(cv, c) {
+    const { RIN, R1, RL, RB: RB_tot, RM: RM_tot, RT: RT_tot, C1, C2, C3 } = c;
+    const b = Tapers[cv.bass.taper](cv.bass.value / 10);
+    const m = Tapers[cv.mid.taper](cv.mid.value / 10);
+    const t = Tapers[cv.treble.taper](cv.treble.value / 10);
+
+    // RB: VR (variable resistor), RM: pot lower section, RT: pot split
+    const RB  = Math.max(b * RB_tot, 1);
+    const RM  = Math.max(m * RM_tot, 1);
+    const [RT2, RT1] = splitPot(RT_tot, t).map(v => Math.max(v, 0.1));
+
+    const t0  = RT1 * RT2;
+    const t1  = RIN + RT1;
+    const t2  = RM  + RT2;
+    const t3  = R1  * t2;
+    const t4  = RT1 + RT2;
+    const t5  = RIN + RM;
+    const t6  = R1  + t4;
+    const t7  = C2  * C3;
+    const t8  = C1  * RB * t7;
+    const t9  = C2  + C3;
+    const t10 = RL  + t2;
+    const t11 = R1  * t10;
+    const t12 = RIN + RL;
+    const t13 = RIN * RL + RM * t12;
+    const t14 = RT2 * t5 + t11 + t13;
+    const t15 = RL  + t1;
+    const t16 = R1  * t15;
+    const t17 = RL  + RT2;
+    const t18 = C3  * RM;
+    const t19 = RB  + RM;
+    const t20 = C2  * t19;
+    const t21 = RB  + t10;
+    const t22 = RB  + t2;
+    const t23 = C1  + C2;
+
+    const denAIm = t8 * (RIN * (RM * t4 + t0) + RL * (R1 * t4 + t5 * t6) + RM * t0 + t1 * t3);
+    const denBRe = C1 * t9 * (RIN * (RT2 * (RL + RM) + t11) + RL * (RM * RT2 + t3) + RT1 * t14)
+                 + RB * (C1 * (C2 * (RT1 * t12 + RT2 * t15 + t16) + C3 * (RT1 * t5 + t13 + t16)) + t14 * t7);
+    const denCIm = C1 * (RB * (RL + RT1) + RIN * t22 + RL * (t4 + t5) + RT1 * t2)
+                 + t17 * t20 + t18 * (RB + t17) + t21 * t9 * (R1 + RIN);
+    const denDRe = t21;
+
+    const numAIm = RL * t8 * (R1 * RT2 + RM * t6);
+    const numBRe = RL * (C1 * (R1 * t22 * t9 + t4 * (t18 + t20)) + RB * t18 * t23);
+    const numCIm = RL * (C1 * RT2 + t18 + t19 * t23);
+    const numDRe = 0;
+
+    return [[numDRe, numCIm, numBRe, numAIm], [denDRe, denCIm, denBRe, denAIm]];
+  },
+};
+
+// ── Fender Bassman 5F6-A ─────────────────────────────────────────────────────
+MODELS.bassman5F6A = {
+  name: 'Bassman 5F6-A',
+  description: '1959 Fender Bassman 5F6-A — the "gold standard" Fender tone stack '
+             + 'that inspired countless amp designers, including Marshall.',
+  controls: [
+    { id: 'bass',   label: 'Bass',   default: 5, taper: 'A10' },
+    { id: 'mid',    label: 'Middle', default: 5, taper: 'Linear' },
+    { id: 'treble', label: 'Treble', default: 5, taper: 'Linear' },
+  ],
+  components: {
+    RIN: 1300, RL: 1e6, RB: 1e6, RM: 25e3,
+    RT: 250e3, R1: 56e3,
+    C1: 250e-12, C2: 20e-9, C3: 20e-9,
+  },
+  calculateCoefficients(cv, c) {
+    const { RIN, R1, RL, RB: RB_tot, RM: RM_tot, RT: RT_tot, C1, C2, C3 } = c;
+    const b = Tapers[cv.bass.taper](cv.bass.value / 10);
+    const m = Tapers[cv.mid.taper](cv.mid.value / 10);
+    const t = Tapers[cv.treble.taper](cv.treble.value / 10);
+
+    const RB       = Math.max(b * RB_tot, 1);
+    const [RM2,RM1] = splitPot(RM_tot, m).map(v => Math.max(v, 0.1));
+    const [RT2,RT1] = splitPot(RT_tot, t).map(v => Math.max(v, 0.1));
+
+    const t0  = RT1 * RT2;
+    const t1  = RIN + RT1;
+    const t2  = RM2 + RT2;
+    const t3  = RT1 + RT2;
+    const t4  = RIN + RM2;
+    const t5  = R1  + t3;
+    const t6  = RB  + RM1;
+    const t7  = C2  * t6;
+    const t8  = C3  * t7;
+    const t9  = RIN * RM2;
+    const t10 = RL  + t2;
+    const t11 = RL  + RT2;
+    const t12 = RIN + RL;
+    const t13 = RL  * t4 + t9;
+    const t14 = t4  * (RL + RT1) + t9;
+    const t15 = RL  + t1;
+    const t16 = RB  * t15;
+    const t17 = C2  + C3;
+    const t18 = R1  * t17;
+    const t19 = C2  * t11;
+    const t20 = t2  + t6;
+    const t21 = C1  * RL;
+    const t22 = C3  * RM2;
+    const t23 = t10 + t6;
+    const t24 = RM2 + t6;
+
+    const denAIm = C1 * t8 * (R1 * t1 * t2 + RIN * (RM2 * t3 + t0) + RL * (R1 * t3 + t4 * t5) + RM2 * t0);
+    const denBRe = C1 * (RT2 * (C2 * (RIN * RL + RIN * RT1 + t15 * (RM1 + RM2) + t16) + C3 * t14)
+                 + t18 * (RL * RM2 + RL * t1 + RM1 * t15 + RM2 * RT1 + RT2 * t15 + t16 + t9))
+                 + C1 * (C2 * RT1 * (RB * t12 + RM1 * t12 + t13) + C3 * (RB * t14 + RM1 * t14 + RT1 * t13))
+                 + t8 * (R1 * t10 + t11 * t4 + t9);
+    const denCIm = C1 * RT1 * t23 + RIN * t23 * (C1 + t17) + RM1 * t19
+                 + t18 * t23 + t19 * (RB + RM2) + t20 * t21 + t22 * (t11 + t6);
+    const denDRe = t23;
+
+    const numAIm = t21 * t8 * (R1 * RT2 + RM2 * t5);
+    const numBRe = RL * (C1 * (C2 * t24 * t3 + t18 * t20) + t22 * (C1 * (t3 + t6) + t7));
+    const numCIm = RL * (C1 * RT2 + t22 + t24 * (C1 + C2));
+    const numDRe = 0;
+
+    return [[numDRe, numCIm, numBRe, numAIm], [denDRe, denCIm, denBRe, denAIm]];
+  },
+};
+
+// ── Marshall (inherits Bassman circuit, different component values) ────────────
+MODELS.marshall = {
+  name: 'Marshall',
+  description: 'Marshall JTM45 / Plexi-era tone stack. Based on the same circuit '
+             + 'topology as the Bassman but tuned for British mid-forward character.',
+  controls: [
+    { id: 'bass',   label: 'Bass',   default: 5, taper: 'A10' },
+    { id: 'mid',    label: 'Middle', default: 5, taper: 'Linear' },
+    { id: 'treble', label: 'Treble', default: 5, taper: 'Linear' },
+  ],
+  components: {
+    RIN: 1300, RL: 517e3, RB: 1e6, RM: 25e3,
+    RT: 220e3, R1: 33e3,
+    C1: 470e-12, C2: 22e-9, C3: 22e-9,
+  },
+  calculateCoefficients: MODELS.bassman5F6A.calculateCoefficients,
+};
+
+// ── Big Muff Pi ───────────────────────────────────────────────────────────────
+MODELS.bigMuff = {
+  name: 'Big Muff Pi',
+  description: 'EHX Big Muff Pi fuzz pedal tone control. A passive bandpass filter '
+             + 'that shifts from bright to dark as you turn the control clockwise.',
+  controls: [
+    { id: 'tone', label: 'Tone', default: 5, taper: 'Linear' },
+  ],
+  components: {
+    RIN: 15e3, RL: 100e3, RT: 100e3,
+    R1: 39e3, R2: 22e3,
+    C1: 10e-9, C2: 4e-9, C3: 1e-6,
+  },
+  calculateCoefficients(cv, c) {
+    const { RIN, R1, R2, RT: RT_tot, RL, C1, C2, C3 } = c;
+    const t = Tapers[cv.tone.taper](cv.tone.value / 10);
+
+    const [RT2, RT1] = splitPot(RT_tot, t).map(v => Math.max(v, 0.1));
+
+    const t0  = R2  + RT1;
+    const t1  = C3  * RL;
+    const t2  = RT1 + RT2;
+    const t3  = R1  + t2;
+    const t4  = R2  * t3;
+    const t5  = R1  * R2;
+    const t6  = RL  * RT2;
+    const t7  = C2  * C3;
+    const t8  = C1  * t7;
+    const t9  = R1  + RIN;
+    const t10 = RT2 + t9;
+    const t11 = t3  * (R2 + RIN);
+    const t12 = RL  + RT2;
+    const t13 = RT1 * RT2;
+    const t14 = R1  * t2;
+    const t15 = R1  + R2;
+
+    const b0 = 0;
+    const b1 = t0 * t1;
+    const b2 = C2 * t1 * t4;
+    const b3 = t5 * t6 * t8;
+
+    const a0 = t0 + t10;
+    const a1 = C1 * t9 * (RT2 + t0) + C2 * t11
+             + C3 * (R2 * (t12 + t9) + RL * (t2 + t9) + RT1 * t10);
+    const a2 = C1 * (C2 * (R2 * t14 + RIN * (t14 + t4)) + C3 * t9 * (R2 * t12 + RL * t2 + t13))
+             + t7 * (R2 * RT1 * (R1 + RT2) + RIN * (R1 * RT1 + t13 + t4) + RL * t11);
+    const a3 = t8 * (RIN * (RL * (t15 * t2 + t5) + RT2 * (RT1 * t15 + t5)) + t5 * (RT1 * t12 + t6));
+
+    return [[b0, b1, b2, b3], [a0, a1, a2, a3]];
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// APP STATE
+// ─────────────────────────────────────────────────────────────────────────────
+
+const modelKeys = Object.keys(MODELS);
+let currentModelKey = modelKeys[0];
+let controlValues = {}; // { id: { value, taper } }
+let chart = null;
+let showPhase = false;
+let normalise = false;
+let savedCurves = [];
+const CURVE_COLORS = ['#3b82f6', '#10b981', '#a855f7', '#ef4444', '#06b6d4'];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POPULATE MODEL SELECTOR
+// ─────────────────────────────────────────────────────────────────────────────
+
+function populateModelSelect() {
+  const sel = document.getElementById('modelSelect');
+  sel.innerHTML = '';
+  modelKeys.forEach(key => {
+    const opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = MODELS[key].name;
+    sel.appendChild(opt);
+  });
+  sel.addEventListener('change', e => { currentModelKey = e.target.value; onModelChange(); });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RENDER CONTROLS
+// ─────────────────────────────────────────────────────────────────────────────
+
+function renderControls() {
+  const model = MODELS[currentModelKey];
+  const grid  = document.getElementById('controlsGrid');
+  grid.innerHTML = '';
+
+  // Reset controlValues to defaults for this model
+  controlValues = {};
+  model.controls.forEach(ctrl => {
+    controlValues[ctrl.id] = { value: ctrl.default, taper: ctrl.taper };
+  });
+
+  model.controls.forEach(ctrl => {
+    const row = document.createElement('div');
+    row.className = 'control-row';
+
+    row.innerHTML = `
+      <div class="control-header">
+        <span class="control-name">${ctrl.label}</span>
+        <span class="control-value" id="val-${ctrl.id}">${ctrl.default}</span>
+      </div>
+      <div class="slider-track">
+        <input type="range" min="0" max="10" step="0.1" value="${ctrl.default}"
+               id="slider-${ctrl.id}" data-ctrl="${ctrl.id}">
+      </div>
+      <div class="slider-labels"><span>0</span><span>5</span><span>10</span></div>
+    `;
+    grid.appendChild(row);
+
+    const slider = row.querySelector('input');
+    const valEl  = row.querySelector('.control-value');
+    slider.addEventListener('input', e => {
+      const v = parseFloat(e.target.value);
+      controlValues[ctrl.id].value = v;
+      valEl.textContent = v.toFixed(1).replace(/\.0$/, '');
+      updateChart();
+    });
+  });
+
+  // Description
+  document.getElementById('modelDesc').textContent = model.description;
+
+  // Component table
+  renderComponentTable();
+  updateChart();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// COMPONENT TABLE
+// ─────────────────────────────────────────────────────────────────────────────
+
+function formatVal(name, v) {
+  if (name.startsWith('C')) {
+    if (v >= 1e-6) return (v * 1e6).toPrecision(3) + ' µF';
+    if (v >= 1e-9) return (v * 1e9).toPrecision(3) + ' nF';
+    return (v * 1e12).toPrecision(3) + ' pF';
+  }
+  if (v >= 1e6) return (v / 1e6).toPrecision(3) + ' MΩ';
+  if (v >= 1e3) return (v / 1e3).toPrecision(3) + ' kΩ';
+  return v.toPrecision(3) + ' Ω';
+}
+
+function renderComponentTable() {
+  const model = MODELS[currentModelKey];
+  const table = document.getElementById('compTable');
+  table.innerHTML = '';
+  Object.entries(model.components).forEach(([k, v]) => {
+    const row = document.createElement('div');
+    row.className = 'comp-row';
+    row.innerHTML = `<span class="comp-name">${k}</span><span class="comp-val">${formatVal(k, v)}</span>`;
+    table.appendChild(row);
+  });
+  table.className = 'comp-table' + (document.getElementById('showComponents').checked ? ' visible' : '');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CHART INIT
+// ─────────────────────────────────────────────────────────────────────────────
+
+function initChart() {
+  const ctx = document.getElementById('responseChart').getContext('2d');
+
+  Chart.defaults.color = '#6b7fa3';
+  Chart.defaults.borderColor = '#2a3550';
+
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: { datasets: [] },
+    options: {
+      animation: false,
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        x: {
+          type: 'logarithmic',
+          min: 20,
+          max: 20000,
+          title: { display: true, text: 'Frequency (Hz)', color: '#6b7fa3', font: { size: 11 } },
+          ticks: {
+            color: '#6b7fa3',
+            maxTicksLimit: 10,
+            callback(val) {
+              const v = Number(val);
+              if ([20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].includes(Math.round(v))) {
+                return v >= 1000 ? (v / 1000) + 'k' : v;
+              }
+            },
+          },
+          grid: { color: '#1c2333' },
+        },
+        y: {
+          min: -48,
+          max: 6,
+          title: { display: true, text: 'Gain (dB)', color: '#6b7fa3', font: { size: 11 } },
+          ticks: { color: '#6b7fa3', stepSize: 6 },
+          grid: { color: (ctx) => ctx.tick.value === 0 ? '#3a4560' : '#1c2333' },
+        },
+        yPhase: {
+          display: false,
+          position: 'right',
+          min: -180, max: 180,
+          title: { display: true, text: 'Phase (°)', color: '#6b7fa3', font: { size: 11 } },
+          ticks: { color: '#6b7fa3', stepSize: 45 },
+          grid: { drawOnChartArea: false },
+        },
+      },
+      plugins: {
+        legend: {
+          display: false,
+        },
+        tooltip: {
+          backgroundColor: '#141926',
+          borderColor: '#2a3550',
+          borderWidth: 1,
+          titleColor: '#d4dff5',
+          bodyColor: '#6b7fa3',
+          callbacks: {
+            title(items) {
+              const f = items[0].parsed.x;
+              return f >= 1000 ? (f / 1000).toFixed(1) + ' kHz' : Math.round(f) + ' Hz';
+            },
+            label(item) {
+              const suf = item.dataset.yAxisID === 'yPhase' ? '°' : ' dB';
+              return ` ${item.dataset.label}: ${item.parsed.y.toFixed(1)}${suf}`;
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CALCULATE AND DRAW
+// ─────────────────────────────────────────────────────────────────────────────
+
+function calculateCurve(modelKey, cv) {
+  const model = MODELS[modelKey];
+  let [num, den] = model.calculateCoefficients(cv, model.components);
+
+  let refDB = 0;
+  if (normalise) {
+    refDB = magnitudedB(num, den, 1000);
+  }
+
+  const magData  = FREQS.map(f => ({ x: f, y: magnitudedB(num, den, f) - refDB }));
+  const phaseData = FREQS.map(f => ({ x: f, y: phaseDeg(num, den, f) }));
+  return { magData, phaseData, num, den };
+}
+
+function updateChart() {
+  if (!chart) return;
+
+  const model = MODELS[currentModelKey];
+  const { magData, phaseData, num, den } = calculateCurve(currentModelKey, controlValues);
+
+  const datasets = [];
+
+  // Saved reference curves first
+  savedCurves.forEach((sc, i) => {
+    datasets.push({
+      label: sc.label,
+      data: sc.magData,
+      borderColor: CURVE_COLORS[i % CURVE_COLORS.length],
+      backgroundColor: 'transparent',
+      borderWidth: 1.5,
+      borderDash: [5, 3],
+      pointRadius: 0,
+      tension: 0.3,
+      yAxisID: 'y',
+    });
+    if (showPhase) {
+      datasets.push({
+        label: sc.label + ' φ',
+        data: sc.phaseData,
+        borderColor: CURVE_COLORS[i % CURVE_COLORS.length],
+        backgroundColor: 'transparent',
+        borderWidth: 1,
+        borderDash: [2, 4],
+        pointRadius: 0,
+        tension: 0.3,
+        yAxisID: 'yPhase',
+      });
+    }
+  });
+
+  // Live curve
+  datasets.push({
+    label: model.name,
+    data: magData,
+    borderColor: '#f5a623',
+    backgroundColor: 'rgba(245,166,35,0.08)',
+    borderWidth: 2.5,
+    pointRadius: 0,
+    tension: 0.3,
+    fill: true,
+    yAxisID: 'y',
+  });
+
+  if (showPhase) {
+    datasets.push({
+      label: model.name + ' φ',
+      data: phaseData,
+      borderColor: '#f5a623',
+      backgroundColor: 'transparent',
+      borderWidth: 1.5,
+      borderDash: [4, 3],
+      pointRadius: 0,
+      tension: 0.3,
+      yAxisID: 'yPhase',
+    });
+    chart.options.scales.yPhase.display = true;
+  } else {
+    chart.options.scales.yPhase.display = false;
+  }
+
+  chart.data.datasets = datasets;
+  chart.update('none');
+
+  // Stats
+  updateStats(num, den);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STATS BAR
+// ─────────────────────────────────────────────────────────────────────────────
+
+function updateStats(num, den) {
+  const bar = document.getElementById('statsBar');
+
+  // Find the gain at key frequencies
+  const at1k  = magnitudedB(num, den, 1000);
+  const at100 = magnitudedB(num, den, 100);
+  const at10k = magnitudedB(num, den, 10000);
+
+  // Find approximate -3dB points and mid-scoop nadir
+  let minDB = Infinity, minFreq = 1000;
+  for (const f of FREQS) {
+    const db = magnitudedB(num, den, f);
+    if (db < minDB) { minDB = db; minFreq = f; }
+  }
+
+  const fmtF = f => f >= 1000 ? (f / 1000).toFixed(1) + ' kHz' : Math.round(f) + ' Hz';
+  const fmtDB = v => (v >= 0 ? '+' : '') + v.toFixed(1) + ' dB';
+
+  bar.innerHTML = `
+    <div class="stat"><span class="stat-label">@ 100 Hz</span><span class="stat-value">${fmtDB(at100)}</span></div>
+    <div class="stat"><span class="stat-label">@ 1 kHz</span><span class="stat-value">${fmtDB(at1k)}</span></div>
+    <div class="stat"><span class="stat-label">@ 10 kHz</span><span class="stat-value">${fmtDB(at10k)}</span></div>
+    <div class="stat"><span class="stat-label">Min gain</span><span class="stat-value">${fmtDB(minDB)} @ ${fmtF(minFreq)}</span></div>
+  `;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// EVENT HANDLERS
+// ─────────────────────────────────────────────────────────────────────────────
+
+function onModelChange() {
+  document.getElementById('modelSelect').value = currentModelKey;
+  renderControls();
+}
+
+document.getElementById('showPhase').addEventListener('change', e => {
+  showPhase = e.target.checked;
+  updateChart();
+});
+
+document.getElementById('showComponents').addEventListener('change', e => {
+  document.getElementById('compTable').classList.toggle('visible', e.target.checked);
+});
+
+document.getElementById('normalise').addEventListener('change', e => {
+  normalise = e.target.checked;
+  updateChart();
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  const model = MODELS[currentModelKey];
+  model.controls.forEach(ctrl => {
+    controlValues[ctrl.id].value = ctrl.default;
+    const slider = document.getElementById(`slider-${ctrl.id}`);
+    const valEl  = document.getElementById(`val-${ctrl.id}`);
+    if (slider) slider.value = ctrl.default;
+    if (valEl)  valEl.textContent = ctrl.default;
+  });
+  updateChart();
+});
+
+document.getElementById('btnMag').addEventListener('click', () => {
+  showPhase = false;
+  document.getElementById('showPhase').checked = false;
+  document.getElementById('btnMag').classList.add('active');
+  document.getElementById('btnPhase').classList.remove('active');
+  updateChart();
+});
+
+document.getElementById('btnPhase').addEventListener('click', () => {
+  showPhase = true;
+  document.getElementById('showPhase').checked = true;
+  document.getElementById('btnPhase').classList.add('active');
+  document.getElementById('btnMag').classList.remove('active');
+  updateChart();
+});
+
+// Save current curve as reference
+document.getElementById('addCurveBtn').addEventListener('click', () => {
+  if (savedCurves.length >= 5) { alert('Maximum 5 saved curves'); return; }
+  const model = MODELS[currentModelKey];
+  const { magData, phaseData } = calculateCurve(currentModelKey, controlValues);
+
+  // Build label from current settings
+  const vals = model.controls.map(c => `${c.label[0]}:${controlValues[c.id].value.toFixed(0)}`).join(' ');
+  const label = `${model.name} (${vals})`;
+
+  savedCurves.push({ label, magData, phaseData, color: CURVE_COLORS[savedCurves.length] });
+  renderCurvesList();
+  updateChart();
+});
+
+function renderCurvesList() {
+  const list = document.getElementById('curvesList');
+  list.innerHTML = '';
+  savedCurves.forEach((sc, i) => {
+    const item = document.createElement('div');
+    item.className = 'curve-item';
+    item.innerHTML = `
+      <div class="curve-dot" style="background:${CURVE_COLORS[i % CURVE_COLORS.length]}"></div>
+      <span class="curve-name">${sc.label}</span>
+      <button class="curve-remove" data-idx="${i}" title="Remove">✕</button>
+    `;
+    list.appendChild(item);
+  });
+  list.querySelectorAll('.curve-remove').forEach(btn => {
+    btn.addEventListener('click', e => {
+      savedCurves.splice(parseInt(e.target.dataset.idx), 1);
+      renderCurvesList();
+      updateChart();
+    });
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BOOT
+// ─────────────────────────────────────────────────────────────────────────────
+
+populateModelSelect();
+initChart();
+renderControls(); // also calls updateChart()
+</script>
+</body>
+</html>
